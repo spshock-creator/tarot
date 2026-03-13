@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model UserSession {
+  id                String             @id @default(uuid())
+  deviceFingerprint String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  records           DivinationRecord[]
+  messages          ChatMessage[]
+
+  @@map("user_sessions")
+}
+
+model ChatMessage {
+  id        String      @id @default(uuid())
+  sessionId String      @map("session_id")
+  role      String      // 'user' or 'assistant'
+  content   String      @db.Text
+  createdAt DateTime    @default(now())
+  session   UserSession @relation(fields: [sessionId], references: [id])
+
+  @@map("chat_messages")
+}
+
+model CardMaster {
+  id      Int         @id // 1-78
+  nameZh  String      @map("name_zh")
+  arcana  String      // 'Major' or 'Minor'
+  suit    String?     // 'Wands', 'Cups', 'Swords', 'Pentacles'
+  imgUrl  String      @map("img_url")
+  drawnCards DrawnCard[]
+
+  @@map("card_masters")
+}
+
+model DivinationRecord {
+  id              String      @id @default(uuid())
+  sessionId       String      @map("session_id")
+  question        String      @db.Text
+  spreadType      String      @map("spread_type") // TIME_FLOW, HEXAGRAM, etc.
+  interpretation  Json?       @map("interpretation") // AI 報告
+  createdAt       DateTime    @default(now()) @map("created_at")
+  
+  session         UserSession @relation(fields: [sessionId], references: [id])
+  drawnCards      DrawnCard[]
+
+  @@map("divination_records")
+}
+
+model DrawnCard {
+  id          String           @id @default(uuid())
+  recordId    String           @map("record_id")
+  cardId      Int              @map("card_id")
+  position    Int              // 牌陣中的序號/位置
+  isReversed  Boolean          @map("is_reversed")
+  
+  record      DivinationRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  card        CardMaster       @relation(fields: [cardId], references: [id])
+
+  @@map("drawn_cards")
+}
